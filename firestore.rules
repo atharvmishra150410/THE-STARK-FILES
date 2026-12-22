@@ -1,0 +1,273 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'email', 'createdAt', 'updatedAt']) &&
+        data.uid is string && data.uid == request.auth.uid && data.uid == userId &&
+        data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEvidenceDocument(data) {
+      return data.keys().hasAll([
+          'ownerId', 'evidenceId', 'filename', 'fileType', 'sizeBytes',
+          'sourceLabel', 'caseName', 'isDemo', 'status', 'pageCount',
+          'extractedText', 'summary', 'entitiesJson', 'factsJson',
+          'interpretationsJson', 'imagePreviewUrl', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'evidenceId', 'filename', 'fileType', 'sizeBytes',
+          'sourceLabel', 'caseName', 'isDemo', 'status', 'pageCount',
+          'extractedText', 'summary', 'entitiesJson', 'factsJson',
+          'interpretationsJson', 'imagePreviewUrl', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128 &&
+        data.evidenceId is string && data.evidenceId.size() >= 3 && data.evidenceId.size() <= 64 &&
+        data.evidenceId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.filename is string && data.filename.size() >= 1 && data.filename.size() <= 255 &&
+        data.fileType in ['PDF', 'DOCX', 'TXT', 'JPG', 'PNG'] &&
+        data.sizeBytes is int && data.sizeBytes >= 0 && data.sizeBytes <= 25000000 &&
+        data.sourceLabel is string && data.sourceLabel.size() >= 1 && data.sourceLabel.size() <= 160 &&
+        data.caseName is string && data.caseName.size() >= 1 && data.caseName.size() <= 120 &&
+        data.isDemo is bool &&
+        data.status in ['processing', 'processed', 'error'] &&
+        data.pageCount is int && data.pageCount >= 1 && data.pageCount <= 5000 &&
+        data.extractedText is string && data.extractedText.size() <= 250000 &&
+        data.summary is string && data.summary.size() <= 12000 &&
+        data.entitiesJson is string && data.entitiesJson.size() <= 40000 &&
+        data.factsJson is string && data.factsJson.size() <= 60000 &&
+        data.interpretationsJson is string && data.interpretationsJson.size() <= 40000 &&
+        data.imagePreviewUrl is string && data.imagePreviewUrl.size() <= 120000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTimelineEvent(data) {
+      return data.keys().hasAll([
+          'ownerId', 'documentId', 'evidenceId', 'sourceFilename', 'pageRef',
+          'dateRaw', 'isoSortKey', 'dateCertainty', 'title', 'description',
+          'claimQuote', 'isDemo', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'documentId', 'evidenceId', 'sourceFilename', 'pageRef',
+          'dateRaw', 'time', 'location', 'category', 'claimType',
+          'isoSortKey', 'dateCertainty', 'title', 'description',
+          'claimQuote', 'isDemo', 'createdAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128 &&
+        isValidId(data.documentId) &&
+        data.evidenceId is string && data.evidenceId.size() >= 1 && data.evidenceId.size() <= 64 &&
+        data.sourceFilename is string && data.sourceFilename.size() >= 1 && data.sourceFilename.size() <= 255 &&
+        data.pageRef is string && data.pageRef.size() >= 1 && data.pageRef.size() <= 64 &&
+        data.dateRaw is string && data.dateRaw.size() >= 1 && data.dateRaw.size() <= 120 &&
+        (!('time' in data) || (data.time is string && data.time.size() <= 64)) &&
+        (!('location' in data) || (data.location is string && data.location.size() <= 200)) &&
+        (!('category' in data) || data.category in ['delivery_arrival', 'witness_report', 'security_log', 'transit_movement', 'site_condition', 'investigation_note']) &&
+        (!('claimType' in data) || data.claimType in ['document_content', 'ai_interpretation']) &&
+        data.isoSortKey is string && data.isoSortKey.size() >= 1 && data.isoSortKey.size() <= 64 &&
+        data.dateCertainty in ['exact', 'approximate', 'uncertain'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 240 &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 2000 &&
+        data.claimQuote is string && data.claimQuote.size() >= 1 && data.claimQuote.size() <= 2000 &&
+        data.isDemo is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidContradiction(data) {
+      return data.keys().hasAll([
+          'ownerId', 'category', 'title', 'claimAText', 'claimASource', 'claimAPage',
+          'claimBText', 'claimBSource', 'claimBPage', 'explanation',
+          'verificationStatus', 'humanNotes', 'isDemo', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'findingId', 'category', 'inconsistencyType', 'confidenceLevel',
+          'title', 'subjectEvent', 'claims',
+          'claimAText', 'claimASource', 'claimAPage',
+          'claimBText', 'claimBSource', 'claimBPage', 'explanation',
+          'requiresHumanVerification', 'verificationStatus', 'humanNotes', 'isDemo', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128 &&
+        (!('findingId' in data) || (data.findingId is string && data.findingId.size() >= 1 && data.findingId.size() <= 64 && data.findingId.matches('^[a-zA-Z0-9_\\-]+$'))) &&
+        data.category in ['direct_contradiction', 'possible_inconsistency', 'missing_information', 'unverified_claim'] &&
+        (!('inconsistencyType' in data) || data.inconsistencyType in ['conflicting_dates', 'conflicting_times', 'conflicting_locations', 'conflicting_identities', 'conflicting_sequence', 'inconsistent_numbers', 'missing_detail', 'uncorroborated_claim']) &&
+        (!('confidenceLevel' in data) || data.confidenceLevel in ['high', 'moderate', 'low']) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 240 &&
+        (!('subjectEvent' in data) || (data.subjectEvent is string && data.subjectEvent.size() <= 240)) &&
+        (!('claims' in data) || (data.claims is list && data.claims.size() >= 1 && data.claims.size() <= 12 && data.claims[0] is map)) &&
+        data.claimAText is string && data.claimAText.size() >= 1 && data.claimAText.size() <= 2000 &&
+        data.claimASource is string && data.claimASource.size() >= 1 && data.claimASource.size() <= 255 &&
+        data.claimAPage is string && data.claimAPage.size() >= 1 && data.claimAPage.size() <= 64 &&
+        data.claimBText is string && data.claimBText.size() >= 1 && data.claimBText.size() <= 2000 &&
+        data.claimBSource is string && data.claimBSource.size() >= 1 && data.claimBSource.size() <= 255 &&
+        data.claimBPage is string && data.claimBPage.size() >= 1 && data.claimBPage.size() <= 64 &&
+        data.explanation is string && data.explanation.size() >= 1 && data.explanation.size() <= 3000 &&
+        (!('requiresHumanVerification' in data) || data.requiresHumanVerification is bool) &&
+        data.verificationStatus in ['under_review', 'verified', 'dismissed', 'requires_more_evidence', 'unreviewed', 'confirmed_conflict', 'false_positive', 'needs_followup'] &&
+        data.humanNotes is string && data.humanNotes.size() <= 2000 &&
+        data.isDemo is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidActivity(data) {
+      return data.keys().hasAll(['ownerId', 'action', 'detail', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'action', 'detail', 'createdAt']) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128 &&
+        data.action is string && data.action.size() >= 1 && data.action.size() <= 120 &&
+        data.detail is string && data.detail.size() >= 1 && data.detail.size() <= 500 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll(['ownerId', 'role', 'content', 'citationsJson', 'insufficientEvidence', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'role', 'content', 'citationsJson', 'insufficientEvidence', 'createdAt']) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128 &&
+        data.role in ['user', 'assistant'] &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 16000 &&
+        data.citationsJson is string && data.citationsJson.size() <= 16000 &&
+        data.insufficientEvidence is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidReport(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'caseName', 'reportJson', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'title', 'caseName', 'reportJson', 'createdAt']) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 240 &&
+        data.caseName is string && data.caseName.size() >= 1 && data.caseName.size() <= 120 &&
+        data.reportJson is string && data.reportJson.size() >= 2 && data.reportJson.size() <= 120000 &&
+        data.createdAt is timestamp;
+    }
+
+    // Users collection: strict PII isolation to owner
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isSignedIn() && isValidId(userId) && request.auth.uid == userId &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(userId) && request.auth.uid == userId &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Evidence Documents
+    match /documents/{docId} {
+      allow get: if isSignedIn() && isValidId(docId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(docId) &&
+        isValidEvidenceDocument(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(docId) && existing().ownerId == request.auth.uid &&
+        isValidEvidenceDocument(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'sourceLabel', 'caseName', 'status', 'pageCount', 'extractedText',
+          'summary', 'entitiesJson', 'factsJson', 'interpretationsJson', 'updatedAt'
+        ]) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isSignedIn() && isValidId(docId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Timeline Events (must reference an existing or batch-created document owned by caller)
+    match /timelineEvents/{eventId} {
+      allow get: if isSignedIn() && isValidId(eventId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(eventId) &&
+        isValidTimelineEvent(incoming()) &&
+        incoming().createdAt == request.time &&
+        (
+          (exists(/databases/$(database)/documents/documents/$(incoming().documentId)) &&
+            get(/databases/$(database)/documents/documents/$(incoming().documentId)).data.ownerId == request.auth.uid) ||
+          (existsAfter(/databases/$(database)/documents/documents/$(incoming().documentId)) &&
+            getAfter(/databases/$(database)/documents/documents/$(incoming().documentId)).data.ownerId == request.auth.uid)
+        );
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(eventId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Contradiction Findings with human verification actions
+    match /contradictions/{contradictionId} {
+      allow get: if isSignedIn() && isValidId(contradictionId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(contradictionId) &&
+        isValidContradiction(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(contradictionId) && existing().ownerId == request.auth.uid &&
+        isValidContradiction(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['verificationStatus', 'humanNotes', 'updatedAt']) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isSignedIn() && isValidId(contradictionId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Activity Log
+    match /activities/{activityId} {
+      allow get: if isSignedIn() && isValidId(activityId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(activityId) &&
+        isValidActivity(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(activityId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Ask the Evidence Chat Messages
+    match /chatMessages/{messageId} {
+      allow get: if isSignedIn() && isValidId(messageId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(messageId) &&
+        isValidChatMessage(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(messageId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Saved Investigation Reports
+    match /reports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(reportId) &&
+        isValidReport(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(reportId) && existing().ownerId == request.auth.uid;
+    }
+  }
+}

@@ -1,0 +1,211 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Investigator account profile and workspace preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "EvidenceDocument": {
+      "title": "EvidenceDocument",
+      "description": "Uploaded or demonstration evidence file with extracted text, facts, and AI interpretations.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "evidenceId": { "type": "string", "minLength": 3, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "filename": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "fileType": { "type": "string", "enum": ["PDF", "DOCX", "TXT", "JPG", "PNG"] },
+        "sizeBytes": { "type": "integer" },
+        "sourceLabel": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "caseName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "isDemo": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["processing", "processed", "error"] },
+        "pageCount": { "type": "integer" },
+        "extractedText": { "type": "string", "maxLength": 250000 },
+        "summary": { "type": "string", "maxLength": 12000 },
+        "entitiesJson": { "type": "string", "maxLength": 40000 },
+        "factsJson": { "type": "string", "maxLength": 60000 },
+        "interpretationsJson": { "type": "string", "maxLength": 40000 },
+        "imagePreviewUrl": { "type": "string", "maxLength": 120000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "evidenceId",
+        "filename",
+        "fileType",
+        "sizeBytes",
+        "sourceLabel",
+        "caseName",
+        "isDemo",
+        "status",
+        "pageCount",
+        "extractedText",
+        "summary",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TimelineEvent": {
+      "title": "TimelineEvent",
+      "description": "Chronological event extracted from an evidence document with date certainty and source reference.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "documentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "evidenceId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sourceFilename": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "pageRef": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "dateRaw": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "time": { "type": "string", "maxLength": 64 },
+        "location": { "type": "string", "maxLength": 200 },
+        "category": { "type": "string", "enum": ["delivery_arrival", "witness_report", "security_log", "transit_movement", "site_condition", "investigation_note"] },
+        "claimType": { "type": "string", "enum": ["document_content", "ai_interpretation"] },
+        "isoSortKey": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "dateCertainty": { "type": "string", "enum": ["exact", "approximate", "uncertain"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "claimQuote": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "documentId",
+        "evidenceId",
+        "sourceFilename",
+        "pageRef",
+        "dateRaw",
+        "isoSortKey",
+        "dateCertainty",
+        "title",
+        "description",
+        "claimQuote",
+        "isDemo",
+        "createdAt"
+      ]
+    },
+    "ContradictionFinding": {
+      "title": "ContradictionFinding",
+      "description": "Cross-document comparison identifying conflicts, inconsistencies, missing info, or unverified claims across two or more sources.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "findingId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "enum": ["direct_contradiction", "possible_inconsistency", "missing_information", "unverified_claim"] },
+        "inconsistencyType": { "type": "string", "enum": ["conflicting_dates", "conflicting_times", "conflicting_locations", "conflicting_identities", "conflicting_sequence", "inconsistent_numbers", "missing_detail", "uncorroborated_claim"] },
+        "confidenceLevel": { "type": "string", "enum": ["high", "moderate", "low"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "subjectEvent": { "type": "string", "maxLength": 240 },
+        "claims": { "type": "array", "description": "Bounded array of 1 to 12 source claim citations." },
+        "claimAText": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "claimASource": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "claimAPage": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "claimBText": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "claimBSource": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "claimBPage": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "explanation": { "type": "string", "minLength": 1, "maxLength": 3000 },
+        "requiresHumanVerification": { "type": "boolean" },
+        "verificationStatus": { "type": "string", "enum": ["under_review", "verified", "dismissed", "requires_more_evidence", "unreviewed", "confirmed_conflict", "false_positive", "needs_followup"] },
+        "humanNotes": { "type": "string", "maxLength": 2000 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "category",
+        "title",
+        "claimAText",
+        "claimASource",
+        "claimAPage",
+        "claimBText",
+        "claimBSource",
+        "claimBPage",
+        "explanation",
+        "verificationStatus",
+        "humanNotes",
+        "isDemo",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ActivityEntry": {
+      "title": "ActivityEntry",
+      "description": "Audit log of uploads, AI analyses, verifications, and report exports.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "action": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "detail": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "action", "detail", "createdAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Conversational Q&A entry with grounded citations from uploaded evidence.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["user", "assistant"] },
+        "content": { "type": "string", "minLength": 1, "maxLength": 16000 },
+        "citationsJson": { "type": "string", "maxLength": 16000 },
+        "insufficientEvidence": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "role", "content", "insufficientEvidence", "createdAt"]
+    },
+    "InvestigationReport": {
+      "title": "InvestigationReport",
+      "description": "Structured investigation summary saved by the user.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "caseName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "reportJson": { "type": "string", "maxLength": 120000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "caseName", "reportJson", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private investigator profile keyed by Firebase Auth UID."
+    },
+    "/documents/{docId}": {
+      "schema": { "$ref": "#/entities/EvidenceDocument" },
+      "description": "Evidence documents owned by the signed-in investigator."
+    },
+    "/timelineEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/TimelineEvent" },
+      "description": "Chronological timeline events linked to evidence documents."
+    },
+    "/contradictions/{contradictionId}": {
+      "schema": { "$ref": "#/entities/ContradictionFinding" },
+      "description": "Side-by-side contradiction findings and human verification statuses."
+    },
+    "/activities/{activityId}": {
+      "schema": { "$ref": "#/entities/ActivityEntry" },
+      "description": "Recent investigation activity trail for the investigator."
+    },
+    "/chatMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Ask the Evidence conversation turns with citations."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/InvestigationReport" },
+      "description": "Generated structured investigation reports."
+    }
+  }
+}
